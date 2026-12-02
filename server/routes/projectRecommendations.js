@@ -51,10 +51,10 @@ router.post("/generate", async (req, res) => {
     ProjectEvidence.find({ userId }).lean(),
   ]);
 
-  if (!careerRole) {
-    return res.status(400).json({
-      message: "The saved target role is no longer available. Select a valid career role in your profile.",
-      code: "CAREER_ROLE_NOT_FOUND",
+  if (!careerRole || !Array.isArray(careerRole.skills) || !careerRole.skills.length) {
+    return res.status(422).json({
+      message: "Project recommendations require a defined skill profile for the selected target role. Custom roles can be saved, but role requirements are not generated.",
+      code: "ROLE_SKILL_PROFILE_REQUIRED",
     });
   }
 
@@ -89,6 +89,7 @@ router.post("/generate", async (req, res) => {
 
     const existingRecommendations = await ProjectRecommendation.find({
       userId,
+      targetRole: context.targetRole,
       status: "recommended",
     }).sort({ createdAt: -1 });
     if (existingRecommendations.length) {

@@ -42,9 +42,22 @@ router.put("/:userId", async (req, res) => {
       return res.status(403).json({ message: "Access denied. You can only update your own profile." });
     }
 
-    const { college, branch, graduationYear, targetRole, skills } = req.body;
+    const {
+      college,
+      branch,
+      graduationYear,
+      targetRole,
+      targetRoleIsCustom,
+      skills,
+    } = req.body;
     const normalizedTargetRole = typeof targetRole === "string" ? targetRole.trim() : "";
-    if (normalizedTargetRole) {
+    const isCustomTargetRole = targetRoleIsCustom === true;
+
+    if (isCustomTargetRole && !normalizedTargetRole) {
+      return res.status(400).json({ message: "Please enter a custom target career role." });
+    }
+
+    if (normalizedTargetRole && !isCustomTargetRole) {
       const roleExists = await CareerRole.exists({ title: normalizedTargetRole });
       if (!roleExists) {
         return res.status(400).json({ message: "Selected target career role is not available." });

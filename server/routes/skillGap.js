@@ -54,9 +54,10 @@ router.post("/analyze", async (req, res) => {
 
     const careerRole = await CareerRole.findOne({ title: user.targetRole.trim() }).lean();
 
-    if (!careerRole) {
-      return res.status(404).json({
-        message: `Selected target career role "${user.targetRole}" not found in our database. Please select a supported role.`,
+    if (!careerRole || !Array.isArray(careerRole.skills) || !careerRole.skills.length) {
+      return res.status(422).json({
+        message: `No defined skill profile is available for "${user.targetRole}". Skill Gap Analysis requires a CareerRole record with required skills; no requirements were generated.`,
+        code: "ROLE_SKILL_PROFILE_REQUIRED",
       });
     }
 
@@ -126,11 +127,18 @@ router.get("/:userId", async (req, res) => {
       return res.status(403).json({ message: "Access denied." });
     }
 
-    const analysis = await SkillGap.findOne({ userId: targetUserId });
+    const [user, analysis] = await Promise.all([
+      User.findById(targetUserId).select("targetRole").lean(),
+      SkillGap.findOne({ userId: targetUserId }),
+    ]);
 
-    if (!analysis) {
+    if (!user) {
+      return res.status(404).json({ message: "User not found" });
+    }
+
+    if (!analysis || analysis.targetRole.trim() !== (user.targetRole || "").trim()) {
       return res.status(404).json({
-        message: "No skill gap analysis available yet.",
+        message: "No skill gap analysis is available for your current target role.",
       });
     }
 

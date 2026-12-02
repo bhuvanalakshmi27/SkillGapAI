@@ -22,16 +22,18 @@ router.post("/skill-explanation", async (req, res) => {
       return res.status(400).json({ message: "skillName cannot be empty" });
     }
 
-    const userExists = await User.exists({ _id: userId });
+    const user = await User.findById(userId).select("targetRole").lean();
 
-    if (!userExists) {
+    if (!user) {
       return res.status(404).json({ message: "User not found" });
     }
 
     const analysis = await SkillGap.findOne({ userId }).lean();
 
-    if (!analysis) {
-      return res.status(400).json({ message: "Please complete Skill Gap Analysis first." });
+    if (!analysis || analysis.targetRole.trim() !== (user.targetRole || "").trim()) {
+      return res.status(400).json({
+        message: "Complete Skill Gap Analysis for your current target role before requesting an explanation.",
+      });
     }
 
     const skill = analysis.skills.find((item) => item.skillName === skillName.trim());

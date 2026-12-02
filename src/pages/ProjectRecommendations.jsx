@@ -60,7 +60,7 @@ function ProjectRecommendations() {
     }
   };
 
-  const targetRole = items.find((item) => item.targetRole)?.targetRole || profileRole;
+  const targetRole = profileRole || items.find((item) => item.targetRole)?.targetRole || "";
 
   const renderChips = (values, tone = "blue", emptyLabel = "Not available") => (
     values?.length ? (

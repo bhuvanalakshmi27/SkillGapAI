@@ -96,6 +96,10 @@ router.post("/analyze", async (req, res) => {
       ProjectEvidence.find({ userId }).lean(),
       ResumeAnalysis.findOne({ userId }).sort({ createdAt: -1 }).lean(),
     ]);
+    const currentGap = user?.targetRole?.trim() &&
+      gap?.targetRole?.trim() === user.targetRole.trim()
+      ? gap
+      : null;
 
     const confidenceMap = new Map(
       confidences.map((entry) => [entry.skillName, entry.confidenceScore])
@@ -109,7 +113,7 @@ router.post("/analyze", async (req, res) => {
         skillName: entry.skillName,
         confidenceScore: entry.confidenceScore,
       })),
-      skillGaps: (gap?.skills || []).filter((skill) => skill.status === "Gap"),
+      skillGaps: (currentGap?.skills || []).filter((skill) => skill.status === "Gap"),
       projects: projects.map((project) => ({
         name: project.projectName,
         skills: project.skillsDemonstrated,

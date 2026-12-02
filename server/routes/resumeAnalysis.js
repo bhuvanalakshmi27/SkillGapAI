@@ -104,6 +104,10 @@ router.post("/analyze", upload.single("resume"), async (req, res) => {
       SkillConfidence.find({ userId }).lean(),
       ProjectEvidence.find({ userId }).lean(),
     ]);
+    const currentGap = user?.targetRole?.trim() &&
+      gap?.targetRole?.trim() === user.targetRole.trim()
+      ? gap
+      : null;
 
     const text = await extractTextFromFile(req.file.path, req.file.mimetype);
     if (!text.trim()) {
@@ -115,10 +119,14 @@ router.post("/analyze", upload.single("resume"), async (req, res) => {
     const parsed = parseResumeHeuristics(text);
     const profileSkills = [
       ...(user?.skills || []),
-      ...(gap?.skills || []).map((skill) => skill.skillName),
+      ...(currentGap?.skills || []).map((skill) => skill.skillName),
     ];
 
-    const baseline = compareWithProfile(parsed, [...new Set(profileSkills)], gap?.skills || []);
+    const baseline = compareWithProfile(
+      parsed,
+      [...new Set(profileSkills)],
+      currentGap?.skills || []
+    );
 
     const aiContext = {
       targetRole: user?.targetRole || "",

@@ -53,6 +53,19 @@ function attachResumeMeta(roadmap) {
   };
 }
 
+async function findCurrentRoadmap(userId) {
+  const [user, roadmap] = await Promise.all([
+    User.findById(userId).select("targetRole").lean(),
+    Roadmap.findOne({ userId }),
+  ]);
+
+  if (!user?.targetRole || roadmap?.targetRole?.trim() !== user.targetRole.trim()) {
+    return null;
+  }
+
+  return roadmap;
+}
+
 function prioritizeSkills(skills) {
   const priorityOrder = { High: 1, Medium: 2, Low: 3, "Assessment Required": 4, None: 5 };
   return [...skills].sort((a, b) => {
@@ -86,7 +99,10 @@ router.post("/generate", async (req, res) => {
 
     let targetSkills = [];
 
-    if (gapAnalysis?.skills?.length) {
+    if (
+      gapAnalysis?.targetRole?.trim() === user.targetRole.trim() &&
+      gapAnalysis.skills?.length
+    ) {
       targetSkills = prioritizeSkills(
         gapAnalysis.skills.filter((skill) => skill.status !== "Meets Requirement")
       );
@@ -95,8 +111,9 @@ router.post("/generate", async (req, res) => {
     if (!targetSkills.length) {
       const role = await CareerRole.findOne({ title: user.targetRole.trim() }).lean();
       if (!role?.skills?.length) {
-        return res.status(400).json({
-          message: "No skill gaps found and no role skills available to build a roadmap.",
+        return res.status(422).json({
+          message: "A defined skill profile is required to generate a role-based roadmap. Custom roles can be saved, but no role requirements were generated.",
+          code: "ROLE_SKILL_PROFILE_REQUIRED",
         });
       }
 
@@ -188,10 +205,10 @@ router.post("/generate", async (req, res) => {
 
 router.get("/me", async (req, res) => {
   try {
-    const roadmap = await Roadmap.findOne({ userId: req.user.userId });
+    const roadmap = await findCurrentRoadmap(req.user.userId);
 
     if (!roadmap) {
-      return res.status(404).json({ message: "No roadmap generated yet." });
+      return res.status(404).json({ message: "No roadmap is available for your current target role." });
     }
 
     res.json(attachResumeMeta(roadmap));
@@ -205,10 +222,10 @@ router.get("/me", async (req, res) => {
 
 router.post("/continue", async (req, res) => {
   try {
-    const roadmap = await Roadmap.findOne({ userId: req.user.userId });
+    const roadmap = await findCurrentRoadmap(req.user.userId);
 
     if (!roadmap) {
-      return res.status(404).json({ message: "No roadmap generated yet." });
+      return res.status(404).json({ message: "No roadmap is available for your current target role." });
     }
 
     const meta = attachResumeMeta(roadmap);
@@ -237,10 +254,10 @@ router.put("/toggle-item", async (req, res) => {
       return res.status(400).json({ message: "itemId is required" });
     }
 
-    const roadmap = await Roadmap.findOne({ userId });
+    const roadmap = await findCurrentRoadmap(userId);
 
     if (!roadmap) {
-      return res.status(404).json({ message: "Roadmap not found" });
+      return res.status(404).json({ message: "Roadmap not found for your current target role." });
     }
 
     const item = roadmap.items.id(itemId);
