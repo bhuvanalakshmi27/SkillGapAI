@@ -3,8 +3,6 @@ const dotenv = require("dotenv");
 
 const CareerRole = require("../models/CareerRole");
 
-dotenv.config();
-
 const careerRoles = [
   {
     title: "Frontend Developer",
@@ -126,19 +124,24 @@ const careerRoles = [
 ];
 
 async function seedCareerRoles() {
+  return CareerRole.bulkWrite(
+    careerRoles.map((careerRole) => ({
+      updateOne: {
+        filter: { title: careerRole.title },
+        update: { $setOnInsert: careerRole },
+        upsert: true,
+      },
+    }))
+  );
+}
+
+async function runSeedCareerRoles() {
   try {
+    dotenv.config();
     await mongoose.connect(process.env.MONGO_URI);
     console.log(`Connected to database: ${mongoose.connection.name}`);
 
-    await CareerRole.bulkWrite(
-      careerRoles.map((careerRole) => ({
-        updateOne: {
-          filter: { title: careerRole.title },
-          update: { $set: careerRole },
-          upsert: true,
-        },
-      }))
-    );
+    await seedCareerRoles();
 
     const count = await CareerRole.countDocuments();
     console.log(`Career roles in database: ${count}`);
@@ -150,4 +153,8 @@ async function seedCareerRoles() {
   }
 }
 
-seedCareerRoles();
+module.exports = { careerRoles, seedCareerRoles };
+
+if (require.main === module) {
+  runSeedCareerRoles();
+}

@@ -18,13 +18,23 @@ function SkillAssessment() {
     Promise.all([
       api.skillTests.getAvailable().catch(() => []),
       api.profile.get("me").catch(() => null),
-    ]).then(([tests, profile]) => {
+      api.careerRoles.getAll().catch((error) => {
+        console.error("Failed to load career roles for skill assessment:", error);
+        return [];
+      }),
+    ]).then(([tests, profile, roles]) => {
       const skillsSet = new Set(DEFAULT_SKILLS);
       if (Array.isArray(tests)) {
         tests.forEach((s) => skillsSet.add(s));
       }
       if (profile && Array.isArray(profile.skills)) {
         profile.skills.forEach((s) => skillsSet.add(s));
+      }
+      const targetRole = Array.isArray(roles)
+        ? roles.find((role) => role.title === profile?.targetRole)
+        : null;
+      if (Array.isArray(targetRole?.skills)) {
+        targetRole.skills.forEach((skill) => skillsSet.add(skill.name));
       }
       setAvailableSkills(Array.from(skillsSet).sort());
     });

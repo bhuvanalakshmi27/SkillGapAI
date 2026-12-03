@@ -3,8 +3,6 @@ const dotenv = require("dotenv");
 
 const SkillTest = require("../models/SkillTest");
 
-dotenv.config();
-
 const question = (text, options, correctAnswer, explanation) => ({
   question: text,
   options,
@@ -176,19 +174,24 @@ const skillTests = [
 ];
 
 async function seedSkillTests() {
+  return SkillTest.bulkWrite(
+    skillTests.map((skillTest) => ({
+      updateOne: {
+        filter: { skillName: skillTest.skillName },
+        update: { $setOnInsert: skillTest },
+        upsert: true,
+      },
+    }))
+  );
+}
+
+async function runSeedSkillTests() {
   try {
+    dotenv.config();
     await mongoose.connect(process.env.MONGO_URI);
     console.log(`Connected to database: ${mongoose.connection.name}`);
 
-    await SkillTest.bulkWrite(
-      skillTests.map((skillTest) => ({
-        updateOne: {
-          filter: { skillName: skillTest.skillName },
-          update: { $set: skillTest },
-          upsert: true,
-        },
-      }))
-    );
+    await seedSkillTests();
 
     const testCount = await SkillTest.countDocuments();
     const questionCount = skillTests.reduce((total, test) => total + test.questions.length, 0);
@@ -202,4 +205,8 @@ async function seedSkillTests() {
   }
 }
 
-seedSkillTests();
+module.exports = { skillTests, seedSkillTests };
+
+if (require.main === module) {
+  runSeedSkillTests();
+}

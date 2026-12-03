@@ -4,6 +4,7 @@ const dotenv = require("dotenv");
 const path = require("path");
 
 const connectDB = require("./config/db");
+const initializeSeedData = require("./seed/initialize");
 const authRoutes = require("./routes/auth");
 const profileRoutes = require("./routes/profile");
 const careerRoleRoutes = require("./routes/careerRoles");
@@ -30,9 +31,6 @@ const app = express();
 app.use(cors());
 app.use(express.json());
 
-// Connect MongoDB
-connectDB();
-
 // Routes
 app.use("/api/auth", authRoutes);
 app.use("/api/profile", profileRoutes);
@@ -57,9 +55,18 @@ app.get("/", (req, res) => {
   res.send("SkillGap AI Backend is running!");
 });
 
-// Start server
 const PORT = process.env.PORT || 5000;
 
-app.listen(PORT, () => {
-  console.log(`Server running on http://localhost:${PORT}`);
+async function startServer() {
+  await connectDB();
+  await initializeSeedData();
+
+  app.listen(PORT, () => {
+    console.log(`Server running on http://localhost:${PORT}`);
+  });
+}
+
+startServer().catch((error) => {
+  console.error("Server startup failed:", error.message);
+  process.exit(1);
 });
